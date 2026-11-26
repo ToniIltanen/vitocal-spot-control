@@ -253,7 +253,29 @@ async fn main() -> Result<()> {
                     .zip(device.get("deviceType").and_then(Value::as_str))
                     .is_some_and(|(model, kind)| heat_pump_match_reason(model, kind).is_some())
             })
-            .context("No supported Vitocal S-series heat pump found for power monitoring")?;
+            .with_context(|| {
+                let detected = devices
+                    .iter()
+                    .map(|device| {
+                        let model = device
+                            .get("modelId")
+                            .and_then(Value::as_str)
+                            .unwrap_or("unknown model");
+                        let device_type = device
+                            .get("deviceType")
+                            .and_then(Value::as_str)
+                            .unwrap_or("unknown type");
+                        format!("{model} (type: {device_type})")
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                format!(
+                    "No supported Vitocal S-series heat pump found for power monitoring. \
+                     Supported devices are model IDs containing '222-S' or starting with \
+                     'CU401B_S_' (or exactly 'CU401B_S') with type 'heating'. ViCare reported: \
+                     {detected}. Run without --monitor for full device discovery."
+                )
+            })?;
         let room_control = devices
             .iter()
             .find(|device| {
@@ -852,7 +874,10 @@ fn optional_identifier(value: &Value, names: &[&str]) -> Option<String> {
 fn heat_pump_match_reason(model: &str, device_type: &str) -> Option<&'static str> {
     if model.to_ascii_lowercase().contains("222-s") {
         Some("exact model name")
-    } else if model.eq_ignore_ascii_case("CU401B_S") && device_type == "heating" {
+    } else if (model.eq_ignore_ascii_case("CU401B_S")
+        || model.to_ascii_lowercase().starts_with("cu401b_s_"))
+        && device_type == "heating"
+    {
         Some("Vitocal S-series model alias")
     } else {
         None
@@ -1222,6 +1247,14 @@ mod tests {
         );
         assert_eq!(
             heat_pump_match_reason("cu401b_s", "heating"),
+            Some("Vitocal S-series model alias")
+        );
+        assert_eq!(
+            heat_pump_match_reason("CU401B_S_64", "heating"),
+            Some("Vitocal S-series model alias")
+        );
+        assert_eq!(
+            heat_pump_match_reason("cu401b_s_64", "heating"),
             Some("Vitocal S-series model alias")
         );
         assert_eq!(heat_pump_match_reason("CU401B_S", "zigbee"), None);

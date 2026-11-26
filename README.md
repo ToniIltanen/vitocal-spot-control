@@ -81,6 +81,14 @@ for another device in the same installation.
 cargo run --release -- --monitor
 ```
 
+If monitor startup reports that no supported heat pump was found, it will list
+the model IDs and device types returned by ViCare. The monitor currently
+recognizes model IDs containing `222-S`, or `CU401B_S` (including suffixed IDs
+such as `CU401B_S_64`) when the device type is `heating`. Run
+`cargo run --release` without `--monitor` for full device discovery. The
+installation-wide energy feature search is diagnostic only; finding no
+features there does not determine whether the device model is supported.
+
 By default, the monitor starts with automatic control off. To start it
 immediately in a selected strength, pass `--mode light`, `--mode normal`, or
 `--mode strong`:
